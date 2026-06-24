@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Календарь Дельты · Calendar Delta</title>
+<style>
+  /* ═══════════════════════════════════════════════
+     RESET & BASE
+  ═══════════════════════════════════════════════ */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0a0a0f;
+    --bg2:       #111118;
+    --bg3:       #1a1a24;
+    --border:    #2a2a3a;
+    --accent:    #7c6fff;
+    --accent2:   #ff6fb4;
+    --gold:      #f0c040;
+    --text:      #e8e8f0;
+    --text2:     #9090a8;
+    --text3:     #5a5a72;
+    --do:   #ff6b6b; --re:  #ff9f43; --mi: #ffd93d;
+    --fa:   #6bcb77; --sol: #4ecdc4; --la: #45b7d1; --si: #7c6fff;
+    --oct1: #ff6b6b; --oct2: #45b7d1; --oct3: #6bcb77; --oct4: #f0c040;
+    --radius: 12px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* ═══════════════════════════════════════════════
+     LAYOUT
+  ═══════════════════════════════════════════════ */
+  .page-wrap { max-width: 900px; margin: 0 auto; padding: 0 16px 80px; }
+
+  /* ═══════════════════════════════════════════════
+     HEADER
+  ═══════════════════════════════════════════════ */
+  .header {
+    text-align: center;
+    padding: 40px 0 24px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 32px;
+  }
+  .header h1 {
+    font-size: clamp(1.6rem, 5vw, 2.4rem);
+    font-weight: 300;
+    letter-spacing: 0.15em;
+    color: var(--text);
+  }
+  .header h1 span { color: var(--accent); }
+  .header .tagline {
+    color: var(--text2);
+    font-size: 0.85rem;
+    letter-spacing: 0.1em;
+    margin-top: 6px;
+  }
+  .sync-badge {
+    display: inline-block;
+    margin-top: 10px;
+    font-size: 0.75rem;
+    color: var(--text3);
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    padding: 3px 10px;
+    border-radius: 20px;
+  }
+  .sync-badge.ok { color: #6bcb77; border-color: #6bcb7744; }
+  .sync-badge.warn { color: var(--gold); border-color: #f0c04044; }
+
+  /* ═══════════════════════════════════════════════
+     TODAY CARD
+  ═══════════════════════════════════════════════ */
+  .today-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 24px 24px;
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .today-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+
+  .date-primary {
+    font-size: clamp(2rem, 8vw, 3.2rem);
+    font-weight: 200;
+    letter-spacing: 0.05em;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .date-primary .delta-sign { color: var(--accent); }
+
+  .takt-name {
+    font-size: 0.95rem;
+    color: var(--text2);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .note-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .note-circle {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem; font-weight: 600;
+    flex-shrink: 0;
+    box-shadow: 0 0 20px currentColor;
+    opacity: 0.9;
+  }
+  .note-info { flex: 1; }
+  .note-name-big { font-size: 1.5rem; font-weight: 300; }
+  .note-jazz { color: var(--text2); font-size: 0.9rem; }
+  .octave-badge {
+    font-size: 0.78rem;
+    padding: 3px 10px;
+    border-radius: 20px;
+    border: 1px solid;
+    white-space: nowrap;
+  }
+
+  .sig-row {
+    font-size: 0.8rem;
+    color: var(--text3);
+    font-family: monospace;
+    background: var(--bg3);
+    padding: 8px 12px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    word-break: break-all;
+  }
+  .sig-row span { color: var(--text2); }
+
+  .greg-date {
+    font-size: 0.85rem;
+    color: var(--text3);
+  }
+  .greg-date b { color: var(--text2); }
+
+  /* Камертон */
+  .kamerton-card {
+    text-align: center;
+    padding: 40px 24px;
+  }
+  .kamerton-symbol { font-size: 4rem; margin-bottom: 8px; }
+  .kamerton-title { font-size: 1.8rem; font-weight: 200; letter-spacing: 0.2em; }
+  .kamerton-desc { color: var(--text2); margin-top: 8px; }
+
+  /* ═══════════════════════════════════════════════
+     OCTAVE SCHOOLS
+  ═══════════════════════════════════════════════ */
+  .schools-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .school-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .school-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .school-card.active { border-color: var(--accent); background: #7c6fff15; }
+  .school-num { font-size: 1.4rem; margin-bottom: 4px; }
+  .school-name { font-size: 0.78rem; color: var(--text2); letter-spacing: 0.08em; text-transform: uppercase; }
+
+  /* ═══════════════════════════════════════════════
+     WEEK STAFF (НОТНЫЙ СТАН)
+  ═══════════════════════════════════════════════ */
+  .section-title {
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section { margin-bottom: 28px; }
+
+  .staff-wrap {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    overflow-x: auto;
+  }
+  .staff-week {
+    display: flex;
+    gap: 8px;
+    min-width: 420px;
+  }
+  .staff-day {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: default;
+  }
+  .staff-note {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 600;
+    border: 2px solid;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .staff-note.today {
+    box-shadow: 0 0 12px currentColor;
+    transform: scale(1.15);
+  }
+  .staff-note.filled { opacity: 1; }
+  .staff-note.outline { opacity: 0.35; }
+  .staff-daypart {
+    font-size: 0.65rem;
+    color: var(--text3);
+  }
+  .staff-greg {
+    font-size: 0.62rem;
+    color: var(--text3);
+  }
+  .staff-delta {
+    font-size: 0.58rem;
+    color: var(--text3);
+    font-family: monospace;
+  }
+  .staff-moon { font-size: 0.8rem; }
+
+  /* ═══════════════════════════════════════════════
+     TAKT MAP (13 тактов года)
+  ═══════════════════════════════════════════════ */
+  .takt-map {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .takt-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.82rem;
+    transition: background 0.15s;
+  }
+  .takt-row:last-child { border-bottom: none; }
+  .takt-row:hover { background: var(--bg3); }
+  .takt-row.current { background: #7c6fff12; border-left: 3px solid var(--accent); }
+  .takt-row.past { opacity: 0.5; }
+  .takt-num { width: 24px; color: var(--text3); font-size: 0.7rem; font-family: monospace; flex-shrink: 0; }
+  .takt-bar {
+    flex: 1;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .takt-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 3px;
+    transition: width 0.5s ease;
+  }
+  .takt-label { width: 90px; color: var(--text2); flex-shrink: 0; }
+  .takt-dates { color: var(--text3); font-size: 0.7rem; flex-shrink: 0; }
+
+  /* ═══════════════════════════════════════════════
+     DATE LOOKUP
+  ═══════════════════════════════════════════════ */
+  .lookup-form {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+  .lookup-form input[type="date"] {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 1rem;
+    width: 100%;
+    max-width: 260px;
+    margin-right: 10px;
+    margin-bottom: 8px;
+  }
+  .lookup-form input:focus { outline: none; border-color: var(--accent); }
+  .btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: opacity 0.2s;
+  }
+  .btn:hover { opacity: 0.85; }
+  .btn.ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text2);
+  }
+  .btn.ghost:hover { border-color: var(--accent); color: var(--accent); }
+  #lookup-result {
+    margin-top: 16px;
+    padding: 14px;
+    background: var(--bg3);
+    border-radius: 8px;
+    font-family: monospace;
+    font-size: 0.85rem;
+    display: none;
+    border-left: 3px solid var(--accent);
+  }
+  #lookup-result .lk-main { font-size: 1.1rem; color: var(--text); margin-bottom: 6px; }
+  #lookup-result .lk-detail { color: var(--text2); line-height: 1.8; }
+  #lookup-result .lk-esoteric { color: var(--text3); font-style: italic; margin-top: 8px; font-family: sans-serif; font-size: 0.8rem; }
+
+  /* ═══════════════════════════════════════════════
+     ASCII INPUT LEGEND
+  ═══════════════════════════════════════════════ */
+  .legend-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 8px;
+  }
+  .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.82rem;
+  }
+  .legend-ascii {
+    font-family: monospace;
+    background: var(--bg3);
+    padding: 2px 8px;
+    border-radius: 4px;
+    color: var(--gold);
+    font-size: 0.78rem;
+    flex-shrink: 0;
+    min-width: 40px;
+    text-align: center;
+  }
+  .legend-rich { font-size: 1rem; flex-shrink: 0; width: 20px; text-align: center; }
+  .legend-desc { color: var(--text2); }
+
+  /* ═══════════════════════════════════════════════
+     HORIZON / DEV INFO (нижняя часть — удалить после теста)
+  ═══════════════════════════════════════════════ */
+  .dev-section {
+    margin-top: 60px;
+    border-top: 2px dashed var(--border);
+    padding-top: 32px;
+  }
+  .dev-badge {
+    display: inline-block;
+    background: #ff6b6b22;
+    border: 1px solid #ff6b6b44;
+    color: #ff6b6b;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    padding: 4px 12px;
+    border-radius: 20px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .dev-section h2 {
+    font-size: 1.1rem;
+    font-weight: 400;
+    margin-bottom: 6px;
+    color: var(--text2);
+  }
+  .dev-section p {
+    color: var(--text3);
+    font-size: 0.82rem;
+    margin-bottom: 16px;
+    max-width: 700px;
+  }
+
+  .layers-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .layer-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 0.82rem;
+  }
+  .layer-status {
+    display: inline-block;
+    font-size: 0.68rem;
+    padding: 2px 8px;
+    border-radius: 10px;
+    margin-bottom: 6px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+  .s-done { background: #6bcb7720; color: #6bcb77; }
+  .s-wip  { background: #f0c04020; color: var(--gold); }
+  .s-next { background: #45b7d120; color: #45b7d1; }
+  .s-plan { background: #7c6fff20; color: var(--accent); }
+  .s-defer{ background: #9090a820; color: var(--text3); }
+
+  .layer-title { font-weight: 600; margin-bottom: 4px; color: var(--text); }
+  .layer-desc { color: var(--text3); line-height: 1.5; }
+
+  .prediction-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .pred-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 0.82rem;
+  }
+  .pred-tag {
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent2);
+    margin-bottom: 6px;
+  }
+  .pred-name { font-weight: 600; margin-bottom: 4px; }
+  .pred-desc { color: var(--text3); line-height: 1.5; font-size: 0.78rem; }
+
+  .canon-patch-list {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 24px;
+    font-size: 0.8rem;
+  }
+  .cp-row {
+    display: grid;
+    grid-template-columns: 90px 120px 1fr 70px;
+    gap: 12px;
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+    align-items: start;
+  }
+  .cp-row:last-child { border-bottom: none; }
+  .cp-row.header { background: var(--bg3); font-size: 0.7rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; }
+  .cp-id { color: var(--gold); font-family: monospace; }
+  .cp-section { color: var(--text2); font-family: monospace; font-size: 0.75rem; }
+  .cp-desc { color: var(--text); }
+  .cp-status { text-align: right; }
+
+  .decisions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.78rem;
+    font-family: monospace;
+  }
+  .d-row { display: flex; gap: 12px; color: var(--text3); }
+  .d-id { color: var(--accent); width: 40px; flex-shrink: 0; }
+  .d-text { color: var(--text2); }
+
+  .oq-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.8rem;
+  }
+  .oq-row {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+  }
+  .oq-id { color: var(--gold); font-family: monospace; flex-shrink: 0; width: 50px; }
+  .oq-text { color: var(--text2); flex: 1; }
+  .oq-rec { color: var(--text3); font-style: italic; font-size: 0.75rem; }
+
+  /* ═══════════════════════════════════════════════
+     SLIDER / ACCORDION
+  ═══════════════════════════════════════════════ */
+  .accordion {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+  .accordion-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s;
+  }
+  .accordion-header:hover { background: var(--bg3); }
+  .accordion-title { font-size: 0.88rem; font-weight: 500; }
+  .accordion-arrow { color: var(--text3); transition: transform 0.25s; font-size: 0.8rem; }
+  .accordion.open .accordion-arrow { transform: rotate(180deg); }
+  .accordion-body {
+    display: none;
+    padding: 0 18px 18px;
+    border-top: 1px solid var(--border);
+  }
+  .accordion.open .accordion-body { display: block; }
+
+  /* ═══════════════════════════════════════════════
+     RESPONSIVE
+  ═══════════════════════════════════════════════ */
+  @media (max-width: 600px) {
+    .cp-row { grid-template-columns: 70px 1fr 50px; }
+    .cp-section { display: none; }
+    .date-primary { font-size: 2rem; }
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- ══════════════════════════════════════
+       HEADER
+  ══════════════════════════════════════ -->
+  <header class="header">
+    <h1>Календарь <span>Δ</span> Дельты</h1>
+    <div class="tagline">CALENDAR DELTA · Триада · Музыкальное время</div>
+    <div class="sync-badge" id="sync-badge">⏱ синхронизация...</div>
+  </header>
+
+  <!-- ══════════════════════════════════════
+       TODAY CARD
+  ══════════════════════════════════════ -->
+  <div class="today-card" id="today-card">
+    <div id="today-inner">Загрузка...</div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       ОКТАВЫ-ШКОЛЫ
+  ══════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-title">Октавы · Школы года</div>
+    <div class="schools-grid" id="schools-grid">
+      <!-- JS -->
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       НОТНЫЙ СТАН — НЕДЕЛЯ
+  ══════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-title">Нотный стан · Текущий такт (28 дней)</div>
+    <div class="staff-wrap">
+      <div class="staff-week" id="staff-week"><!-- JS --></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       ПАРТИТУРА ГОДА — 13 ТАКТОВ
+  ══════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-title">Партитура года · 13 тактов</div>
+    <div class="takt-map" id="takt-map"><!-- JS --></div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       ПРОВЕРЬ ДАТУ
+  ══════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-title">Проверь дату · Date Lookup</div>
+    <div class="lookup-form">
+      <div style="margin-bottom:10px; font-size:0.85rem; color:var(--text2);">
+        Любая дата — прошлое или будущее, включая ДР:
+      </div>
+      <input type="date" id="lookup-input" value="1986-06-05">
+      <button class="btn" onclick="doLookup()">Вычислить</button>
+      <div id="lookup-result"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       ЛЕГЕНДА ВВОДА
+  ══════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-title">Клавиатурный ввод · Легенда символов</div>
+    <div class="legend-grid" id="legend-grid"><!-- JS --></div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       КАМЕРТОНЫ — ЛЕГЕНДА
+  ══════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-title">Камертоны · Дни вне нот</div>
+    <div class="accordion" id="acc-kamerton">
+      <div class="accordion-header" onclick="toggleAcc('acc-kamerton')">
+        <span class="accordion-title">𝄐 Три уровня камертонов · нажми для раскрытия</span>
+        <span class="accordion-arrow">▼</span>
+      </div>
+      <div class="accordion-body">
+        <div style="display:grid; gap:12px; margin-top:12px;">
+          <div style="background:var(--bg3);border-radius:8px;padding:14px;">
+            <div style="font-size:1.2rem;margin-bottom:6px;">𝄐 &nbsp;<b>Камертон</b> <span style="color:var(--text3);font-size:0.75rem;">ASCII: <code style="color:var(--gold)">(.)&nbsp;</code></span></div>
+            <div style="color:var(--text2);font-size:0.82rem;">День 365 каждого года. Вне нот. <b>Пауза между частями</b> (Generalpause). Настройка перед новой Дельтой.</div>
+          </div>
+          <div style="background:var(--bg3);border-radius:8px;padding:14px;">
+            <div style="font-size:1.2rem;margin-bottom:6px;">𝄇 &nbsp;<b>Великий Камертон</b> <span style="color:var(--text3);font-size:0.75rem;">ASCII: <code style="color:var(--gold)">:|</code></span></div>
+            <div style="color:var(--text2);font-size:0.82rem;">День 366, раз в ~4 года (високос, если 29.02 внутри Дельты). Завершает <b>Большой Квадрат</b> (4 Дельты). <b>Длинная фермата после большой части симфонии.</b></div>
+                    </div>
+          <div style="background:var(--bg3);border-radius:8px;padding:14px;">
+            <div style="font-size:1.2rem;margin-bottom:6px;">𝄂 &nbsp;<b>Вселенский Камертон</b> <span style="color:var(--text3);font-size:0.75rem;">ASCII: <code style="color:var(--gold)">:||</code></span></div>
+            <div style="color:var(--text2);font-size:0.82rem;">Поправка раз в 128 лет (правило §4.2.1). Тончайшая подстройка сетки к астрономии. <b>Tacet al Fine — тишина после всего произведения.</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       ДРУГИЕ КАЛЕНДАРИ (заглушка + план)
+  ══════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-title">Другие календари · Синхронизация дат</div>
+    <div class="accordion" id="acc-cals">
+      <div class="accordion-header" onclick="toggleAcc('acc-cals')">
+        <span class="accordion-title">📅 Сравнение с другими системами · в разработке</span>
+        <span class="accordion-arrow">▼</span>
+      </div>
+      <div class="accordion-body">
+        <div style="margin-top:12px;font-size:0.82rem;color:var(--text2);margin-bottom:14px;">
+          По умолчанию рядом с Дельта-датой всегда отображается григорианская дата.
+          В будущем — добавить любой календарь из списка для параллельного отображения.
+          Позже: визуализация всех систем в сравнении с Календарём Дельты.
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">
+          <!-- Солнечные -->
+          <div style="background:var(--bg3);border-radius:8px;padding:12px;">
+            <div style="font-size:0.65rem;letter-spacing:0.1em;text-transform:uppercase;color:#f0c040;margin-bottom:6px;">☀️ Солнечные</div>
+            <div style="font-size:0.8rem;color:var(--text);font-weight:600;margin-bottom:2px;">Григорианский</div>
+            <div style="font-size:0.75rem;color:var(--text3);margin-bottom:8px;">Мировой стандарт с 1582 г. Папа Григорий XIII. Основа всего.</div>
+            <div style="font-size:0.8rem;color:var(--text);font-weight:600;margin-bottom:2px;">Юлианский</div>
+            <div style="font-size:0.75rem;color:var(--text3);margin-bottom:8px;">«Старый стиль». Используется РПЦ. Отстаёт от григорианского на 13 дней.</div>
+            <div style="font-size:0.8rem;color:var(--text);font-weight:600;margin-bottom:2px;">Иранский (Jalali)</div>
+            <div style="font-size:0.75rem;color:var(--text3);">Начинается в день весеннего равноденствия. Близок к Дельте по духу.</div>
+          </div>
+          <!-- Лунно-солнечные -->
+          <div style="background:var(--bg3);border-radius:8px;padding:12px;">
+            <div style="font-size:0.65rem;letter-spacing:0.1em;text-transform:uppercase;color:#45b7d1;margin-bottom:6px;">🌙☀️ Лунно-солнечные</div>
+            <div style="font-size:0.8rem;color:var(--text);font-weight:600;margin-bottom:2px;">Еврейский</div>
+            <div style="font-size:0.75rem;color:var(--text3);margin-bottom:8px;">Официальный в Израиле. Все иудейские праздники. Лунные месяцы + солнечный год.</div>
+            <div style="font-size:0.8rem;color:var(--text);font-weight:600;margin-bottom:2px;">Китайский</div>
+            <div style="font-size:0.75rem;color:var(--text3);margin-bottom:8px;">Новый год, свадьбы, Ба Цзы. 12 животных × 5 стихий.</div>
+            <div style="font-size:0.8rem;color:var(--text);font-weight:600;margin-bottom:2px;">Индийский / Буддийский</div>
+            <div style="font-size:0.75rem;color:var(--text3);">Региональные варианты. Согласуют лунные и солнечные циклы.</div>
+          </div>
+          <!-- Лунные и другие -->
+          <div style="background:var(--bg3);border-radius:8px;padding:12px;">
+            <div style="font-size:0.65rem;letter-spacing:0.1em;text-transform:uppercase;color:#ff6tb4;margin-bottom:6px;">🌑 Лунные и ритуальные</div>
+            <div style="font-size:0.8rem;color:var(--text);font-weight:600;margin-bottom:2px;">Исламский (Хиджра)</div>
+            <div style="font-size:0.75rem;color:var(--text3);margin-bottom:8px;">Чисто лунный. Рамадан, Курбан-байрам. Год ≈ 354 дня — «плывёт» по сезонам.</div>
+            <div style="font-size:0.8rem;color:var(--text);font-weight:600;margin-bottom:2px;">Майя: Цолькин (260 дн.)</div>
+            <div style="font-size:0.75rem;color:var(--text3);margin-bottom:8px;">Священный. Судьба ребёнка, даты ритуалов. 20 знаков × 13 тонов = 260.</div>
+            <div style="font-size:0.8rem;color:var(--text);font-weight:600;margin-bottom:2px;">Майя: Хааб (365 дн.)</div>
+            <div style="font-size:0.75rem;color:var(--text3);">Гражданский. 18 месяцев × 20 дней + 5 «несчастливых» дней Вайеб.</div>
+          </div>
+        </div>
+        <div style="margin-top:12px;padding:10px 14px;background:#7c6fff15;border-radius:8px;border-left:3px solid var(--accent);font-size:0.78rem;color:var(--text2);">
+          🔜 <b>В плане:</b> переключатель «добавить календарь» рядом с датой. Дата вычисляется на лету. Без внешних API — чистая арифметика по каждой системе.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       РЕЖИМ ПРЕДСКАЗАНИЙ (заглушка)
+  ══════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-title">Режим предсказаний · Divination Mode · 🔜 в разработке</div>
+    <div class="accordion" id="acc-div">
+      <div class="accordion-header" onclick="toggleAcc('acc-div')">
+        <span class="accordion-title">🔮 Предсказательные системы · план реализации</span>
+        <span class="accordion-arrow">▼</span>
+      </div>
+      <div class="accordion-body">
+        <div style="margin-top:12px;font-size:0.82rem;color:var(--text2);margin-bottom:16px;max-width:680px;line-height:1.7;">
+          Отдельный режим внутри продукта. Пользователь выбирает систему — получает расчёт с многослойной расшифровкой.
+          Каждая карточка содержит: <b>историческую часть</b> (откуда пошло, легенда, религия, астрономия),
+          <b>философскую интерпретацию</b>, <b>психологическое влияние</b> (самовнушение, архетипы, эффект Барнума),
+          <b>научную часть</b> (что доказано / что возможно / что точно нет).
+          <br><br>
+          Базовый принцип: <em>не отрицать — а объяснить полностью.</em>
+          Гороскоп появился потому, что люди записывали истории своих героев на звёздах — рассказывали детям сказки,
+          смотря в небо. Гениально. Потом кто-то стал предсказывать. Мы объясним весь путь.
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin-bottom:16px;">
+
+          <div class="pred-card">
+            <div class="pred-tag">🌟 Астрология западная</div>
+            <div class="pred-name">Натальная карта</div>
+            <div class="pred-desc">Астрологический паспорт. Положение планет в момент рождения. Анализ характера и жизненного пути.<br><br>
+            <span style="color:#6bcb77">Наука:</span> Хронобиология — время рождения влияет на биоритмы, солнечный свет на нейрохимию. Остальное — психология самовосприятия.<br>
+            <span style="color:var(--gold)">История:</span> Вавилон, ~700 до н.э. Шумеры записывали движение звёзд как хроники богов.</div>
+          </div>
+
+          <div class="pred-card">
+            <div class="pred-tag">🌟 Астрология западная</div>
+            <div class="pred-name">Гороскоп (транзиты)</div>
+            <div class="pred-desc">Прогноз на период. Текущее положение планет относительно натальной карты.<br><br>
+            <span style="color:#6bcb77">Наука:</span> Эффект Барнума — общие формулировки принимаются как личные. Нет предсказательной силы в двойных слепых тестах.<br>
+            <span style="color:var(--gold)">История:</span> Птолемей, «Тетрабиблос», ~150 н.э. Система была частью астрономии.</div>
+          </div>
+
+          <div class="pred-card">
+            <div class="pred-tag">☀️ Астрология личная</div>
+            <div class="pred-name">Соляр (Solar Return)</div>
+            <div class="pred-desc">Карта момента, когда Солнце возвращается в точку рождения. Тренды личного года.<br><br>
+            <span style="color:#6bcb77">Наука:</span> Годовщина как психологический якорь — реальна. «Год начался» активирует намерения. Само предсказание — не верифицировано.<br>
+            <span style="color:var(--gold)">Параллель с Дельтой:</span> Соляр = личный аналог Дельты. Разные системы, одна идея.</div>
+          </div>
+
+          <div class="pred-card">
+            <div class="pred-tag">🌙 Лунный цикл</div>
+            <div class="pred-name">Лунный календарь</div>
+            <div class="pred-desc">29.5-дневный цикл. Благоприятные дни для стрижки, садоводства, операций, сделок.<br><br>
+            <span style="color:#6bcb77">Наука:</span> Гравитация Луны реальна (приливы). Влияние на биологию человека — есть слабые данные по циркадным ритмам. Большинство «лунных» рекомендаций — фольклор.<br>
+            <span style="color:var(--gold)">Уже в Дельте:</span> Луна вшита как слой (якорь NASA 2026-06-15).</div>
+          </div>
+
+          <div class="pred-card">
+            <div class="pred-tag">🐉 Восток</div>
+            <div class="pred-name">Ба Цзы (Китай)</div>
+            <div class="pred-desc">«Четыре столпа судьбы»: год, месяц, день, час рождения. 12 животных × 5 стихий.<br><br>
+            <span style="color:#6bcb77">Наука:</span> Сезонность рождения влияет на иммунитет, образование, риски болезней (Бьорнссон и др.). Конкретные «животные» — культурный код.<br>
+            <span style="color:var(--gold)">История:</span> Династия Хань, ~200 до н.э. Сложная математическая система.</div>
+          </div>
+
+          <div class="pred-card">
+            <div class="pred-tag">🌺 Мезоамерика</div>
+            <div class="pred-name">Цолькин / Майя</div>
+            <div class="pred-desc">260 дней = 20 знаков × 13 тонов. Судьба, даты ритуалов, имена детей.<br><br>
+            <span style="color:#6bcb77">Наука:</span> 260 дней ≈ период беременности (266 дн.) и цикл Венеры (584/2.2≈265). Возможна биологическая база.<br>
+            <span style="color:var(--gold)">История:</span> Ольмеки, ~1200 до н.э. Самая древняя известная предсказательная система Americas.</div>
+          </div>
+
+          <div class="pred-card">
+            <div class="pred-tag">🌙 Сонник</div>
+            <div class="pred-name">Расшифровка снов</div>
+            <div class="pred-desc">Психология, философия, эзотерика снов с многослойным анализом.<br><br>
+            <span style="color:#6bcb77">Наука:</span> Сны = обработка памяти (гиппокамп), эмоциональная регуляция (миндалина). Повторяющиеся образы = незакрытые паттерны.<br>
+            <span style="color:var(--gold)">Юнг:</span> Архетипы коллективного бессознательного. Тень, Анима, Самость.<br>
+            <span style="color:#ff6b6b">Эзотерика:</span> Пророческие сны — документированы культурно, не верифицированы научно.</div>
+          </div>
+
+          <div class="pred-card">
+            <div class="pred-tag">🔢 Нумерология</div>
+            <div class="pred-name">Число судьбы / имени</div>
+            <div class="pred-desc">Сведение даты рождения или имени к числу 1–9 (или 11, 22, 33).<br><br>
+            <span style="color:#6bcb77">Наука:</span> Нет предсказательной силы. Психологически: числа как якоря самоидентификации — реальный эффект.<br>
+            <span style="color:var(--gold)">История:</span> Пифагор (~570 до н.э.) считал числа основой мира. Мистика чисел — во всех культурах.</div>
+          </div>
+
+        </div>
+
+        <div style="padding:12px 16px;background:#ff6b6b12;border-radius:8px;border-left:3px solid #ff6b6b66;font-size:0.78rem;color:var(--text2);">
+          ⚠️ <b>Этика чисел (канон §3.8):</b> Числа дня Дельты и личные числа пользователя — строго разные пространства. Не смешивать. Режим предсказаний — отдельный контекст, не влияет на расчёт календаря.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       ░░░░ DEV ZONE — УДАЛИТЬ ПОСЛЕ ТЕСТА ░░░░
+  ══════════════════════════════════════ -->
+  <div class="dev-section">
+    <div class="dev-badge">⚙️ DEV ZONE · удалить после тестирования</div>
+
+    <h2>🎯 Сверхзадача проекта</h2>
+    <p>
+      Создать живой музыкальный календарь — систему счёта времени и визуальный язык, построенные на музыкальной метафоре.
+      Помочь человеку жить «в согласии с ритмом», а не в хаосе дедлайнов.
+      Григорианский остаётся служебным якорем. Дельта — основное время.
+      Год = Симфония. День = Нота. 13 тактов × 28 дней = 364 + Камертон(ы).
+      Δ0 = 21.03.2026, 00:00 UTC = День 1.
+    </p>
+
+    <h2>📐 Канонические инварианты (не нарушать)</h2>
+    <p>
+      Δ0 = 21.03.2026 · Структура 13×28=364 · Формула ноты: <code>((day_in_takt−1)%7)+1</code> ·
+      Формула октавы: <code>((day_in_takt−1)//7)+1</code> · Порядок даты: ДД.ТТ.Δr ·
+      Text fallback гарантирован · note.day ≠ note.user · Ядро без LLM/API.
+    </p>
+
+    <!-- CANON PATCHES -->
+    <div class="accordion" id="acc-cp">
+      <div class="accordion-header" onclick="toggleAcc('acc-cp')">
+        <span class="accordion-title">📋 Canon Patches (CP-01…CP-09) · список правок канона</span>
+        <span class="accordion-arrow">▼</span>
+      </div>
+      <div class="accordion-body">
+        <div class="canon-patch-list" style="margin-top:12px;">
+          <div class="cp-row header">
+            <div>ID</div><div>Раздел</div><div>Изменение</div><div>Статус</div>
+          </div>
+          <div class="cp-row">
+            <div class="cp-id">CP-01</div>
+            <div class="cp-section">§4.8</div>
+            <div class="cp-desc">Порядок даты → <b>ДД.ТТ.Δr</b> (11.04.0△). Читается как григорианский.</div>
+            <div class="cp-status"><span class="layer-status s-done">✅ утв.</span></div>
+          </div>
+          <div class="cp-row">
+            <div class="cp-id">CP-02</div>
+            <div class="cp-section">§4.3 п.13</div>
+            <div class="cp-desc">Реквием → <b>Гимн</b>. Торжественное светлое завершение года.</div>
+            <div class="cp-status"><span class="layer-status s-done">✅ утв.</span></div>
+          </div>
+          <div class="cp-row">
+            <div class="cp-id">CP-03</div>
+            <div class="cp-section">§4.7.1</div>
+            <div class="cp-desc">Лунный якорь: <b>2026-06-15 05:54 UTC</b>, цикл 29.53059 сут. (NASA)</div>
+            <div class="cp-status"><span class="layer-status s-done">✅ утв.</span></div>
+          </div>
+          <div class="cp-row">
+            <div class="cp-id">CP-04</div>
+            <div class="cp-section">нов. §4.9</div>
+            <div class="cp-desc">Δ−N — отрицательная Дельта для дат до Δ0. «Проверь дату» по прошлому.</div>
+            <div class="cp-status"><span class="layer-status s-done">✅ утв.</span></div>
+          </div>
+          <div class="cp-row">
+            <div class="cp-id">CP-05</div>
+            <div class="cp-section">§4.8</div>
+            <div class="cp-desc">Формат камертонных дней: К.Δr / ВК.Δr. Сноски * ** *** в легенде.</div>
+            <div class="cp-status"><span class="layer-status s-done">✅ утв.</span></div>
+          </div>
+          <div class="cp-row">
+            <div class="cp-id">CP-06</div>
+            <div class="cp-section">§4.2.1</div>
+            <div class="cp-desc">Трёхуровневые камертоны: год (365) / 4 года по 29.02 (366) / 128 лет (Вселенский).</div>
+            <div class="cp-status"><span class="layer-status s-done">✅ утв.</span></div>
+          </div>
+          <div class="cp-row">
+            <div class="cp-id">CP-07</div>
+            <div class="cp-section">нов. §4.10</div>
+            <div class="cp-desc">Световой ключ (солнцестояние → смена ключа скрип/бас) — VISION/deferred.</div>
+            <div class="cp-status"><span class="layer-status s-defer">⏸ defer</span></div>
+          </div>
+          <div class="cp-row">
+            <div class="cp-id">CP-08</div>
+            <div class="cp-section">нов. §4.11</div>
+            <div class="cp-desc">TIME-SYNC: онлайн-сверка часов (NTP/API) + локальный fallback. Делать сразу.</div>
+            <div class="cp-status"><span class="layer-status s-next">🔜 next</span></div>
+          </div>
+          <div class="cp-row">
+            <div class="cp-id">CP-09</div>
+            <div class="cp-section">§4.3 п.13</div>
+            <div class="cp-desc">Финальное имя 13-го такта: <b>Гимн</b>. Отменяет DRAFT «Резонанс»/«Реквием».</div>
+            <div class="cp-status"><span class="layer-status s-done">✅ утв.</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DECISIONS LOG -->
+    <div class="accordion" id="acc-dl" style="margin-top:10px;">
+      <div class="accordion-header" onclick="toggleAcc('acc-dl')">
+        <span class="accordion-title">📝 Decisions Log (D-01…D-17)</span>
+        <span class="accordion-arrow">▼</span>
+      </div>
+      <div class="accordion-body">
+        <div class="decisions-list" style="margin-top:12px;">
+          <div class="d-row"><div class="d-id">D-01</div><div class="d-text">Δ0 = День 1 (не День 0)</div></div>
+          <div class="d-row"><div class="d-id">D-02</div><div class="d-text">Октавы локальные (1–4 внутри такта)</div></div>
+          <div class="d-row"><div class="d-id">D-03</div><div class="d-text">Музыкальный вектор имён тактов</div></div>
+          <div class="d-row"><div class="d-id">D-04</div><div class="d-text">13-й такт: DRAFT «Резонанс» — отклонён → см. D-17</div></div>
+          <div class="d-row"><div class="d-id">D-05</div><div class="d-text">Ключ = свет (скрип/бас), смена на солнцестоянии — VISION/deferred</div></div>
+          <div class="d-row"><div class="d-id">D-06</div><div class="d-text">Камертон = Фермата 𝄐, ASCII: (.)</div></div>
+          <div class="d-row"><div class="d-id">D-07</div><div class="d-text">Великий Камертон = 𝄇, ASCII: :|, раз в ~4 года</div></div>
+          <div class="d-row"><div class="d-id">D-08</div><div class="d-text">Даты до Δ0 → отрицательная Дельта Δ−N</div></div>
+          <div class="d-row"><div class="d-id">D-09</div><div class="d-text">Длительность ноты = долгота дня — optnl, deferred</div></div>
+          <div class="d-row"><div class="d-id">D-10</div><div class="d-text">Время суток: утро ♭ / день ♮ / вечер ♯ / ночь pp</div></div>
+          <div class="d-row"><div class="d-id">D-11</div><div class="d-text">Двойная нотация: джаз (C…B) + классика (ДО…СИ)</div></div>
+          <div class="d-row"><div class="d-id">D-12</div><div class="d-text">Якорная модель: сетка фиксирована, не догоняет равноденствие</div></div>
+          <div class="d-row"><div class="d-id">D-13</div><div class="d-text">Трёхуровневые камертоны: год / 4г (29.02) / 128л (Вселенский)</div></div>
+          <div class="d-row"><div class="d-id">D-14</div><div class="d-text">Порядок даты как григорианский: ДД.ТТ.Δr</div></div>
+          <div class="d-row"><div class="d-id">D-15</div><div class="d-text">Лунный якорь = 2026-06-15 05:54 UTC (NASA)</div></div>
+          <div class="d-row"><div class="d-id">D-16</div><div class="d-text">TIME-SYNC: онлайн-сверка часов — делать сразу</div></div>
+          <div class="d-row"><div class="d-id">D-17</div><div class="d-text">13-й такт = ГИМН (финальное имя, утверждено Архитектором)</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPEN QUESTIONS -->
+    <div class="accordion" id="acc-oq" style="margin-top:10px;">
+      <div class="accordion-header" onclick="toggleAcc('acc-oq')">
+        <span class="accordion-title">❓ Открытые вопросы для штаба (OQ-02…OQ-11)</span>
+        <span class="accordion-arrow">▼</span>
+      </div>
+      <div class="accordion-body">
+        <div class="oq-list" style="margin-top:12px;">
+          <div class="oq-row"><div class="oq-id">OQ-02</div><div class="oq-text">Имена тактов 1–12 финальны?</div><div class="oq-rec">Рек: оставить канон</div></div>
+          <div class="oq-row"><div class="oq-id">OQ-03</div><div class="oq-text">Долгота дня для ключа света: усреднённая или по геолокации?</div><div class="oq-rec">Рек: усреднённая для MVP</div></div>
+          <div class="oq-row"><div class="oq-id">OQ-04</div><div class="oq-text">Пороги времени суток (♭♮♯pp): фикс 6/12/18/24 или по восходу/закату?</div><div class="oq-rec">Рек: фикс для MVP</div></div>
+          <div class="oq-row"><div class="oq-id">OQ-05</div><div class="oq-text">Эзотерич. проекция дат до Δ0: показывать оба слоя?</div><div class="oq-rec">Рек: да, но без акцента на номер</div></div>
+          <div class="oq-row"><div class="oq-id">OQ-07</div><div class="oq-text">Граница 20↔21 марта в TZ: нота по локальной полуночи или UTC?</div><div class="oq-rec">Рек: локальная полуночь пользователя</div></div>
+          <div class="oq-row"><div class="oq-id">OQ-08</div><div class="oq-text">БиоЧас (90 мин) без смарт-часов: от пробуждения или от 6:00?</div><div class="oq-rec">Рек: условный старт дня, калибровка позже</div></div>
+          <div class="oq-row"><div class="oq-id">OQ-09</div><div class="oq-text">Эталон Зерна Послания: 633 vs 602 — какое значение каноничное?</div><div class="oq-rec">Рек: canon = 602, старое вычистить</div></div>
+          <div class="oq-row"><div class="oq-id">OQ-10</div><div class="oq-text">Онлайн-синхрон: NTP-пул / API точного времени / серверное время бота?</div><div class="oq-rec">Рек: NTP + fallback серверное</div></div>
+          <div class="oq-row"><div class="oq-id">OQ-11</div><div class="oq-text">Хранение note.user (заметки) vs note.day — разные хранилища?</div><div class="oq-rec">Рек: строго раздельные ключи/хранилища</div></div>
+          <div class="oq-row"><div class="oq-id">OQ-12</div><div class="oq-text">Режим предсказаний: отдельная страница или модальное окно внутри дня?</div><div class="oq-rec">Открыто — решить в штабе</div></div>
+          <div class="oq-row"><div class="oq-id">OQ-13</div><div class="oq-text">Какие предсказательные системы реализовать в первой итерации?</div><div class="oq-rec">Рек: натальная карта + лунный + соляр</div></div>
+          <div class="oq-row"><div class="oq-id">OQ-14</div><div class="oq-text">Сонник: своя база символов или подключение к существующим?</div><div class="oq-rec">Открыто — нужно исследование</div></div>
+          <div class="oq-row"><div class="oq-id">OQ-15</div><div class="oq-text">Другие календари: арифметика конверсии писать с нуля или использовать lib?</div><div class="oq-rec">Рек: lib для конверсии, своё ядро для Дельты</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- СЛОИ / ГОРИЗОНТЫ -->
+    <div class="accordion" id="acc-layers" style="margin-top:10px;">
+      <div class="accordion-header" onclick="toggleAcc('acc-layers')">
+        <span class="accordion-title">🗺️ Горизонт слоёв · что планируем реализовать</span>
+        <span class="accordion-arrow">▼</span>
+      </div>
+      <div class="accordion-body">
+        <div class="layers-grid" style="margin-top:14px;">
+
+          <div class="layer-card">
+            <div><span class="layer-status s-done">✅ ЯДРО</span></div>
+            <div class="layer-title">Слой 0 · Базовый стан</div>
+            <div class="layer-desc">Нота/такт/октава/дата. Детерминированное ядро. Движок Δ→Greg и Greg→Δ. Text fallback гарантирован. Работает без LLM и API.</div>
+          </div>
+
+          <div class="layer-card">
+            <div><span class="layer-status s-done">✅ ЯДРО</span></div>
+            <div class="layer-title">Слой 0b · Время суток</div>
+            <div class="layer-desc">Утро ♭ / День ♮ / Вечер ♯ / Ночь pp. Логика тяготения нот. Пороги фикс (6/12/18/24) для MVP.</div>
+          </div>
+
+          <div class="layer-card">
+            <div><span class="layer-status s-wip">🔶 WIP</span></div>
+            <div class="layer-title">Слой 0c · TIME-SYNC</div>
+            <div class="layer-desc">Онлайн-сверка часов (NTP/API). Локальный fallback. Критично для границы суток и точности ноты. Делать сразу в MVP.</div>
+          </div>
+
+          <div class="layer-card">
+            <div><span class="layer-status s-next">🔜 NEXT</span></div>
+            <div class="layer-title">Слой 1 · Луна</div>
+            <div class="layer-desc">Фаза луны = головка ноты. Якорь NASA: 2026-06-15 05:54 UTC. Цикл 29.53059 сут. 8 фаз. Детерминированно, без API.</div>
+          </div>
+
+          <div class="layer-card">
+            <div><span class="layer-status s-next">🔜 NEXT</span></div>
+            <div class="layer-title">Слой 1b · Другие календари</div>
+            <div class="layer-desc">Параллельный вывод дат по Юлианскому, Еврейскому, Китайскому, Исламскому, Иранскому, Майя. Переключатель в настройках. Чистая арифметика.</div>
+          </div>
+
+          <div class="layer-card">
+            <div><span class="layer-status s-next">🔜 NEXT</span></div>
+            <div class="layer-title">Слой 1c · Режим предсказаний</div>
+            <div class="layer-desc">Натальная карта, гороскоп, соляр, Ба Цзы, Цолькин, лунный, сонник, нумерология. Многослойная расшифровка: история / философия / психология / наука.</div>
+          </div>
+
+          <div class="layer-card">
+            <div><span class="layer-status s-plan">🔵 PLAN</span></div>
+            <div class="layer-title">Слой 2 · Свет / Сезон</div>
+            <div class="layer-desc">Ключ меняется на солнцестоянии: скрипичный (свет растёт) ↔ басовый (свет убывает). Долгота дня. Привязка к астрономии.</div>
+          </div>
+
+          <div class="layer-card">
+            <div><span class="layer-status s-plan">🔵 PLAN</span></div>
+            <div class="layer-title">Слой 3 · Эзотерика→Наука</div>
+            <div class="layer-desc">Гороскоп, натальная карта — полная история происхождения + научное зерно + психологический механизм. «Не отрицать — объяснить». Гороскоп = легенды на звёздах.</div>
+          </div>
+
+          <div class="layer-card">
+            <div><span class="layer-status s-plan">🔵 PLAN</span></div>
+            <div class="layer-title">Слой 4 · БиоЧас</div>
+            <div class="layer-desc">Ультрадианный ритм 90 мин (циклы Клейтмана). Default от условного старта дня. Калибровка по смарт-часам позже. Показывает «пик / спад / переход».</div>
+          </div>
+
+          <div class="layer-card">
+            <div><span class="layer-status s-plan">🔵 PLAN</span></div>
+            <div class="layer-title">Слой 5 · Женский цикл</div>
+            <div class="layer-desc">Пометки фаз цикла на стане. Опционально. Приватно — только локально. Синхронизация с лунным слоем.</div>
+          </div>
+
+          <div class="layer-card">
+            <div><span class="layer-status s-plan">🔵 PLAN</span></div>
+            <div class="layer-title">Слой 6 · Органайзер</div>
+            <div class="layer-desc">Задачи / заметки / намерения на ноте дня. note.user строго отделён от note.day. Не влияет на расчёт календаря (этика чисел).</div>
+          </div>
+
+          <div class="layer-card">
+            <div><span class="layer-status s-defer">⏸ DEFER</span></div>
+            <div class="layer-title">Слой 7 · Партитура года (полная)</div>
+            <div class="layer-desc">Единый интерактивный нотный стан 364+ дней. Все ноты, все слои, zoom in/out. Большой визуальный проект.</div>
+          </div>
+
+          <div class="layer-card">
+            <div><span class="layer-status s-defer">⏸ DEFER</span></div>
+            <div class="layer-title">Слой 8 · Telegram-бот + ИИ</div>
+            <div class="layer-desc">Стыковка HTML-движка с ботом. ИИ-интерпретации дня/ноты/такта. Ежедневная нотификация. Этапы 4+.</div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ЭТАПЫ -->
+    <div class="accordion" id="acc-stages" style="margin-top:10px;">
+      <div class="accordion-header" onclick="toggleAcc('acc-stages')">
+        <span class="accordion-title">🚀 Этапы работы · план</span>
+        <span class="accordion-arrow">▼</span>
+      </div>
+      <div class="accordion-body">
+        <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px;font-size:0.82rem;">
+          <div style="display:flex;gap:12px;align-items:baseline;padding:10px 14px;background:var(--bg3);border-radius:8px;border-left:3px solid #6bcb77;">
+            <div style="color:#6bcb77;font-weight:700;flex-shrink:0;">Этап 1</div>
+            <div><b>Видение / визуальный язык</b> — ✅ завершён. Канон, имена, формулы, камертоны, луна, время суток, двойная нотация, этика чисел.</div>
+          </div>
+          <div style="display:flex;gap:12px;align-items:baseline;padding:10px 14px;background:var(--bg3);border-radius:8px;border-left:3px solid #6bcb77;">
+            <div style="color:#6bcb77;font-weight:700;flex-shrink:0;">Этап 2</div>
+            <div><b>MASTER DOC + HTML прототип</b> — ✅ в процессе. Этот файл и есть живой прототип. Верификация формул, эталонные тесты, передача в штаб.</div>
+          </div>
+          <div style="display:flex;gap:12px;align-items:baseline;padding:10px 14px;background:var(--bg3);border-radius:8px;border-left:3px solid var(--gold);">
+            <div style="color:var(--gold);font-weight:700;flex-shrink:0;">Этап 3</div>
+            <div><b>HTML/CSS/JS — живой движок</b> — 🔶 сейчас. TIME-SYNC, луна, «Проверь дату», нотный стан недели/такта, партитура 13 тактов.</div>
+          </div>
+          <div style="display:flex;gap:12px;align-items:baseline;padding:10px 14px;background:var(--bg3);border-radius:8px;border-left:3px solid #45b7d1;">
+            <div style="color:#45b7d1;font-weight:700;flex-shrink:0;">Этап 4</div>
+            <div><b>Telegram-бот + ИИ</b> — 🔜 план. Стыковка движка. Ежедневная нотификация. ИИ-интерпретации ноты дня. Режим предсказаний v1.</div>
+          </div>
+          <div style="display:flex;gap:12px;align-items:baseline;padding:10px 14px;background:var(--bg3);border-radius:8px;border-left:3px solid var(--accent);">
+            <div style="color:var(--accent);font-weight:700;flex-shrink:0;">Этап 5+</div>
+            <div><b>Слои 2–8</b> — 🔵 горизонт. Свет/сезон, другие календари, Ба Цзы, Цолькин, сонник, БиоЧас, женский цикл, органайзер, полная партитура года.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ЭТАЛОННЫЕ ТЕСТЫ -->
+    <div class="accordion" id="acc-tests" style="margin-top:10px;">
+      <div class="accordion-header" onclick="toggleAcc('acc-tests')">
+        <span class="accordion-title">🧪 Эталонные тесты · verification set</span>
+        <span class="accordion-arrow">▼</span>
+      </div>
+      <div class="accordion-body">
+        <div style="margin-top:14px;font-family:monospace;font-size:0.78rem;display:flex;flex-direction:column;gap:6px;">
+          <div style="display:grid;grid-template-columns:130px 1fr;gap:10px;padding:8px 12px;background:var(--bg3);border-radius:6px;">
+            <div style="color:var(--gold);">21.03.2026</div>
+            <div style="color:var(--text2);">01.01.0△ · Прелюдия · ДО (C) · Окт.1 ← ДЕНЬ 1, якорь Δ0</div>
+          </div>
+          <div style="display:grid;grid-template-columns:130px 1fr;gap:10px;padding:8px 12px;background:var(--bg3);border-radius:6px;">
+            <div style="color:var(--gold);">23.06.2026</div>
+            <div style="color:var(--text2);">11.04.0△ · Фуга · ФА (F) · Окт.2 · 🌓</div>
+          </div>
+          <div style="display:grid;grid-template-columns:130px 1fr;gap:10px;padding:8px 12px;background:var(--bg3);border-radius:6px;">
+            <div style="color:var(--gold);">20.03.2027</div>
+            <div style="color:var(--text2);">К.0△ · Камертон 𝄐 · день 365 вне нот</div>
+          </div>
+          <div style="display:grid;grid-template-columns:130px 1fr;gap:10px;padding:8px 12px;background:var(--bg3);border-radius:6px;">
+            <div style="color:var(--gold);">05.06.1986</div>
+            <div style="color:var(--text2);">22.03.−40△ · Скерцо · ДО (C) · Окт.4 🔴 ← ДР Архитектора</div>
+          </div>
+          <div style="display:grid;grid-template-columns:130px 1fr;gap:10px;padding:8px 12px;background:var(--bg3);border-radius:6px;">
+            <div style="color:var(--gold);">21.03.2026 - 1</div>
+            <div style="color:var(--text2);">20.03.2026 → 28.13.−1△ · Гимн · СИ (B) · Окт.4 ← последний день Δ−1</div>
+          </div>
+        </div>
+        <div style="margin-top:10px;padding:10px 14px;background:#ff6b6b12;border-radius:8px;font-size:0.78rem;color:var(--text2);">
+          ⚠️ Все тесты можно прогнать через «Проверь дату» выше. При расхождении — патчить формулу, не тест.
+        </div>
+      </div>
+    </div>
+
+    <!-- JSON MODEL -->
+    <div class="accordion" id="acc-json" style="margin-top:10px;">
+      <div class="accordion-header" onclick="toggleAcc('acc-json')">
+        <span class="accordion-title">📦 Единая JSON-модель дня · для всех поверхностей</span>
+        <span class="accordion-arrow">▼</span>
+      </div>
+      <div class="accordion-body">
+        <pre style="margin-top:14px;background:var(--bg3);border-radius:8px;padding:16px;font-size:0.75rem;color:var(--text2);overflow-x:auto;line-height:1.7;">{
+  "greg_date":        "2026-06-23",
+  "greg_display":     "23.06.2026",
+  "weekday":          "Вт",
+  "tz":               "Europe/Moscow",
+
+  "delta":            0,
+  "takt":             4,
+  "takt_name":        "Фуга",
+  "day_in_takt":      11,
+  "octave":           2,
+  "octave_school":    "🔵 Разум",
+
+  "note_index":       4,
+  "note_name":        "ФА",
+  "note_jazz":        "F",
+
+  "is_kamerton":           false,
+  "is_great_kamerton":     false,
+  "is_universal_kamerton": false,
+
+  "daypart":          "♮",
+  "daypart_ascii":    "n",
+  "daypart_name":     "День",
+
+  "moon_phase_index": 3,
+  "moon_emoji":       "🌓",
+  "moon_name":        "Первая четверть",
+  "moon_anchor_utc":  "2026-06-15T05:54:00Z",
+
+  "delta_display":    "11.04.0△",
+  "signature_short":  "11.04.0△ | ФА ♮ 🌓",
+  "signature_full":   "23.06.2026 Вт · 11.04.0△ Фуга · ФА (F) ♮ 🌓"
+}
+
+/* Камертонный день: note_index=null, note_name="—",
+   is_kamerton=true, delta_display="К.0△" */</pre>
+      </div>
+    </div>
+
+    <div style="margin-top:24px;padding:14px 18px;background:#7c6fff12;border-radius:10px;border:1px solid #7c6fff33;font-size:0.8rem;color:var(--text2);line-height:1.7;">
+      <b style="color:var(--accent);">📌 Как читать этот файл новому участнику:</b><br>
+      1. Верхняя часть страницы — живой рабочий прототип календаря.<br>
+      2. Секция DEV ZONE ниже пунктирной линии — вся внутренняя документация проекта.<br>
+      3. Canon Patches — список всех изменений в канон (CP-01…CP-09).<br>
+      4. Decisions Log — все принятые решения архитектора (D-01…D-17).<br>
+      5. Open Questions — что ещё не решено и требует штаба.<br>
+      6. Слои — что реализовано, что в работе, что в плане, что отложено.<br>
+      7. Эталонные тесты — проверяй формулы здесь же через «Проверь дату».<br>
+      8. JSON-модель — единый формат данных для всех поверхностей (HTML/Telegram/App).<br><br>
+      <b style="color:#ff6b6b;">Удалить DEV ZONE перед публичным релизом.</b> До этого — вся документация живёт прямо здесь.
+    </div>
+
+  </div><!-- /dev-section -->
+
+</div><!-- /page-wrap -->
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  CALENDAR DELTA ENGINE · v1.0
+//  Детерминированное ядро. Без LLM. Без внешних API.
+//  Δ0 = 21.03.2026
+// ═══════════════════════════════════════════════════════════
+
+const DELTA_ZERO = new Date(Date.UTC(2026, 2, 21)); // 21.03.2026 00:00 UTC
+
+const TAKT_NAMES = [
+  '', // 0-index padding
+  'Прелюдия','Ария','Скерцо','Фуга','Рондо',
+  'Токката','Каденция','Ноктюрн','Баллада','Элегия',
+  'Адажио','Кода','Гимн'
+];
+
+const NOTE_NAMES = ['','ДО','РЕ','МИ','ФА','СОЛЬ','ЛЯ','СИ'];
+const NOTE_JAZZ  = ['','C','D','E','F','G','A','B'];
+const NOTE_COLORS = ['','#ff6b6b','#ff9f43','#ffd93d','#6bcb77','#4ecdc4','#45b7d1','#7c6fff'];
+
+const OCTAVE_SCHOOLS = [
+  { num:1, emoji:'🔴', name:'Сила',   color:'#ff6b6b' },
+  { num:2, emoji:'🔵', name:'Разум',  color:'#45b7d1' },
+  { num:3, emoji:'🟢', name:'Чувство',color:'#6bcb77' },
+  { num:4, emoji:'🟡', name:'Дух',    color:'#f0c040' },
+];
+
+const MOON_ANCHOR_UTC = Date.UTC(2026,5,15,5,54,0); // 2026-06-15 05:54 UTC
+const MOON_CYCLE = 29.53059;
+const MOON_PHASES = [
+  {emoji:'🌑',name:'Новолуние'},
+  {emoji:'🌒',name:'Молодой месяц'},
+  {emoji:'🌓',name:'Первая четверть'},
+  {emoji:'🌔',name:'Прибывающая луна'},
+  {emoji:'🌕',name:'Полнолуние'},
+  {emoji:'🌖',name:'Убывающая луна'},
+  {emoji:'🌗',name:'Последняя четверть'},
+  {emoji:'🌘',name:'Старый месяц'},
+];
+
+// ── Вычислить данные дня ──────────────────────────────────
+function calcDay(dateUTC) {
+  const msPerDay = 86400000;
+  const diff = Math.floor((dateUTC - DELTA_ZERO) / msPerDay);
+  const dayNum = diff + 1; // День 1 = Δ0
+
+  // Камертоны
+  // Стандартный камертон: день 365 каждой Дельты
+  // Великий: день 366 (если есть)
+  // Мы считаем позицию внутри Дельты (365 или 366 дней)
+  // Для простоты MVP: камертон = если dayNum % 365 === 0 или 366
+  const deltaYear = Math.floor(diff / 365);
+  const dayInDelta = diff - deltaYear * 365;
+
+  // Определяем год григорианского для проверки високоса
+  const d = new Date(dateUTC);
+  const gYear = d.getUTCFullYear();
+  const isLeapYear = (gYear % 4 === 0 && gYear % 100 !== 0) || gYear % 400 === 0;
+
+  // Камертон: последний день года (день 365 = индекс 364)
+  // Великий камертон: 29 февраля попадает в дельту
+  const isKamerton = (dayInDelta === 364) && !isLeapYear;
+  const isGreatKamerton = (dayInDelta === 364) && isLeapYear;
+
+  let note_index = null, octave = null, takt = null, day_in_takt = null;
+  let takt_name = '', note_name = '', note_jazz = '';
+
+  if (!isKamerton && !isGreatKamerton) {
+    const d0 = diff < 0
+      ? ((diff % 364) + 364) % 364
+      : dayInDelta % 364;
+
+    takt       = Math.floor(d0 / 28) + 1;
+    day_in_takt = (d0 % 28) + 1;
+    octave     = Math.floor((day_in_takt - 1) / 7) + 1;
+    note_index = ((day_in_takt - 1) % 7) + 1;
+    takt_name  = TAKT_NAMES[takt] || '?';
+    note_name  = NOTE_NAMES[note_index];
+    note_jazz  = NOTE_JAZZ[note_index];
+  }
+
+  // Луна
+  const moonDiff = (dateUTC - MOON_ANCHOR_UTC) / msPerDay;
+  const moonAge  = ((moonDiff % MOON_CYCLE) + MOON_CYCLE) % MOON_CYCLE;
+  const moonPhaseIdx = Math.floor(moonAge / (MOON_CYCLE / 8)) % 8;
+
+  // Время суток (локальное)
+  const localH = new Date().getHours();
+  let daypart, daypart_ascii, daypart_name;
+  if      (localH >= 6  && localH < 12) { daypart='♭'; daypart_ascii='b'; daypart_name='Утро'; }
+  else if (localH >= 12 && localH < 18) { daypart='♮'; daypart_ascii='n'; daypart_name='День'; }
+  else if (localH >= 18 && localH < 24) { daypart='♯'; daypart_ascii='#'; daypart_name='Вечер'; }
+  else                                   { daypart='pp';daypart_ascii='pp';daypart_name='Ночь'; }
+
+  // Дельта-год (отрицательная или 0+)
+  const deltaYearDisplay = diff < 0
+    ? `−${Math.abs(Math.ceil(diff / 364))}△`
+    : `${deltaYear}△`;
+
+  // Форматирование даты
+  let deltaDisplay = '';
+  if (isKamerton)      deltaDisplay = `К.${deltaYearDisplay}`;
+  else if (isGreatKamerton) deltaDisplay = `ВК.${deltaYearDisplay}`;
+  else deltaDisplay = `${String(day_in_takt).padStart(2,'0')}.${String(takt).padStart(2,'0')}.${deltaYearDisplay}`;
+
+  return {
+    dayNum, diff, deltaYear, dayInDelta,
+    takt, takt_name, day_in_takt, octave,
+    note_index, note_name, note_jazz,
+    isKamerton, isGreatKamerton,
+    moonPhaseIdx,
+    moon: MOON_PHASES[moonPhaseIdx],
+    daypart, daypart_ascii, daypart_name,
+    deltaDisplay, deltaYearDisplay,
+    noteColor: note_index ? NOTE_COLORS[note_index] : '#7c6fff',
+    octaveData: octave ? OCTAVE_SCHOOLS[octave-1] : null,
+  };
+}
+
+// ── Сегодня ───────────────────────────────────────────────
+function getTodayUTC() {
+  const now = new Date();
+  return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+function gregDisplay(dateUTC) {
+  const d = new Date(dateUTC);
+  const dd = String(d.getUTCDate()).padStart(2,'0');
+  const mm = String(d.getUTCMonth()+1).padStart(2,'0');
+  const yyyy = d.getUTCFullYear();
+  return `${dd}.${mm}.${yyyy}`;
+}
+
+const WEEKDAYS = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+function weekdayName(dateUTC) {
+  return WEEKDAYS[new Date(dateUTC).getUTCDay()];
+}
+
+// ── Рендер TODAY CARD ─────────────────────────────────────
+function renderToday() {
+  const todayUTC = getTodayUTC();
+  const r = calcDay(todayUTC);
+  const greg = gregDisplay(todayUTC);
+  const wd   = weekdayName(todayUTC);
+
+  let inner = '';
+
+  if (r.isKamerton || r.isGreatKamerton) {
+    const sym = r.isGreatKamerton ? '𝄇' : '𝄐';
+    const title = r.isGreatKamerton ? 'Великий Камертон' : 'Камертон';
+    const desc = r.isGreatKamerton
+      ? 'Длинная фермата. Завершение Большого Квадрата (4 Дельты).'
+            : 'Пауза между частями. Настройка перед новой Дельтой.';
+    inner = `
+      <div class="kamerton-card">
+        <div class="kamerton-symbol">${sym}</div>
+        <div class="kamerton-title">${title}</div>
+        <div class="kamerton-desc">${desc}</div>
+        <div style="margin-top:16px;font-size:0.85rem;color:var(--text3);">${r.deltaDisplay} · ${greg} ${wd}</div>
+      </div>`;
+  } else {
+    const oct = r.octaveData;
+    inner = `
+      <div class="date-primary">
+        <span>${r.deltaDisplay.replace('△','')}</span><span class="delta-sign">△</span>
+      </div>
+      <div class="takt-name">${r.takt_name} · Такт ${r.takt} · День ${r.day_in_takt}</div>
+      <div class="note-row">
+        <div class="note-circle" style="background:${r.noteColor}22;color:${r.noteColor};border:2px solid ${r.noteColor}66;">
+          ${r.note_name}
+        </div>
+        <div class="note-info">
+          <div class="note-name-big">${r.note_name} <span style="color:var(--text3);font-size:1rem;">(${r.note_jazz})</span></div>
+          <div class="note-jazz">${r.daypart_name} · ${r.daypart} · ${r.moon.emoji} ${r.moon.name}</div>
+        </div>
+        <div class="octave-badge" style="color:${oct.color};border-color:${oct.color}44;background:${oct.color}15;">
+          ${oct.emoji} Окт.${oct.num} ${oct.name}
+        </div>
+      </div>
+      <div class="sig-row">
+        <span>Подпись: </span>${r.deltaDisplay} | ${r.note_jazz} ${r.daypart_ascii} ${r.moon.emoji}
+        &nbsp;·&nbsp; ASCII: ${r.deltaDisplay.replace('△','tri')} | ${r.note_jazz} ${r.daypart_ascii}
+      </div>
+      <div class="greg-date">
+        Григорианский: <b>${greg}</b> ${wd}
+        &nbsp;·&nbsp; Δ-день: <b>${r.dayNum > 0 ? '+' : ''}${r.diff + 1}</b> от точки отсчёта
+      </div>`;
+  }
+
+  document.getElementById('today-inner').innerHTML = inner;
+
+  // Sync badge
+  const badge = document.getElementById('sync-badge');
+  badge.className = 'sync-badge ok';
+  badge.textContent = '✓ локальное время · ' + new Date().toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'});
+}
+
+// ── Рендер ОКТАВ-ШКОЛ ─────────────────────────────────────
+function renderSchools() {
+  const todayUTC = getTodayUTC();
+  const r = calcDay(todayUTC);
+  const grid = document.getElementById('schools-grid');
+
+  grid.innerHTML = OCTAVE_SCHOOLS.map(s => `
+    <div class="school-card ${r.octave === s.num ? 'active' : ''}" title="Октава ${s.num} — дни ${(s.num-1)*7+1}–${s.num*7} каждого такта">
+      <div class="school-num" style="color:${s.color}">${s.emoji}</div>
+      <div class="school-name" style="color:${s.color}">Окт.${s.num} · ${s.name}</div>
+      <div style="font-size:0.72rem;color:var(--text3);margin-top:4px;">Дни ${(s.num-1)*7+1}–${s.num*7} такта</div>
+      ${r.octave === s.num ? '<div style="font-size:0.68rem;color:var(--accent);margin-top:4px;">← сейчас</div>' : ''}
+    </div>`).join('');
+}
+
+// ── Рендер НОТНОГО СТАНА недели ───────────────────────────
+function renderStaff() {
+  const todayUTC = getTodayUTC();
+  const r        = calcDay(todayUTC);
+  const msDay    = 86400000;
+
+  // Показываем текущий такт (28 дней)
+  // Начало текущего такта
+  const taktStartDiff = (r.diff < 0)
+    ? r.diff - (((r.diff % 364) + 364) % 364 % 28)
+    : Math.floor(r.diff / 364) * 364 + (r.takt - 1) * 28;
+
+  // Берём 7 дней вокруг сегодня (от -3 до +3) но внутри такта
+  const staffStart = todayUTC - 3 * msDay;
+  const wrap = document.getElementById('staff-week');
+
+  let html = '';
+  for (let i = 0; i < 7; i++) {
+    const dayUTC = staffStart + i * msDay;
+    const dr     = calcDay(dayUTC);
+    const isToday = dayUTC === todayUTC;
+    const greg   = gregDisplay(dayUTC);
+    const wd     = weekdayName(dayUTC);
+
+    if (dr.isKamerton || dr.isGreatKamerton) {
+      const sym = dr.isGreatKamerton ? '𝄇' : '𝄐';
+      html += `
+        <div class="staff-day">
+          <div class="staff-note ${isToday ? 'today' : 'outline'}" style="color:#7c6fff;border-color:#7c6fff55;background:#7c6fff15;font-size:1rem;">${sym}</div>
+          <div class="staff-daypart">${dr.daypart}</div>
+          <div class="staff-moon">${dr.moon.emoji}</div>
+          <div class="staff-greg">${greg.slice(0,5)}</div>
+          <div class="staff-delta" style="color:${isToday?'var(--accent)':'var(--text3)'}">
+            ${isToday ? '▼' : ''} ${dr.deltaDisplay}
+          </div>
+        </div>`;
+    } else {
+      const nc = NOTE_COLORS[dr.note_index] || '#7c6fff';
+      html += `
+        <div class="staff-day">
+          <div class="staff-note ${isToday ? 'today filled' : 'filled'}"
+               style="color:${nc};border-color:${nc}66;background:${isToday ? nc+'33' : nc+'15'};">
+            ${dr.note_jazz}
+          </div>
+          <div class="staff-daypart" style="color:${isToday?'var(--text)':'var(--text3)'}">
+            ${dr.daypart} ${wd}
+          </div>
+          <div class="staff-moon">${dr.moon.emoji}</div>
+          <div class="staff-greg" style="color:${isToday?'var(--text2)':'var(--text3)'}">
+            ${greg.slice(0,5)}
+          </div>
+          <div class="staff-delta" style="color:${isToday?'var(--accent)':'var(--text3)'}">
+            ${isToday ? '▼' : ''} ${dr.deltaDisplay}
+          </div>
+        </div>`;
+    }
+  }
+  wrap.innerHTML = html;
+}
+
+// ── Рендер ПАРТИТУРЫ 13 ТАКТОВ ───────────────────────────
+function renderTaktMap() {
+  const todayUTC = getTodayUTC();
+  const r        = calcDay(todayUTC);
+  const msDay    = 86400000;
+  const map      = document.getElementById('takt-map');
+
+  // Начало текущей Дельты
+  const currentDeltaStart = DELTA_ZERO.getTime() + r.deltaYear * 365 * msDay;
+
+  let html = '';
+  for (let t = 1; t <= 13; t++) {
+    const taktStartDay  = (t - 1) * 28 + 1;
+    const taktEndDay    = t === 13 ? 364 : t * 28;
+    const taktStartUTC  = currentDeltaStart + (taktStartDay - 1) * msDay;
+    const taktEndUTC    = currentDeltaStart + (taktEndDay   - 1) * msDay;
+    const taktStartGreg = gregDisplay(taktStartUTC);
+    const taktEndGreg   = gregDisplay(taktEndUTC);
+
+    const isCurrent = r.takt === t && !r.isKamerton && !r.isGreatKamerton;
+    const isPast    = !r.isKamerton && !r.isGreatKamerton
+                      ? r.takt > t
+                      : false;
+
+    // Прогресс внутри такта (для текущего)
+    let fillPct = 0;
+    if (isCurrent) fillPct = Math.round(((r.day_in_takt - 1) / 27) * 100);
+    else if (isPast) fillPct = 100;
+
+    html += `
+      <div class="takt-row ${isCurrent ? 'current' : ''} ${isPast ? 'past' : ''}">
+        <div class="takt-num">${String(t).padStart(2,'0')}</div>
+        <div class="takt-label">${TAKT_NAMES[t]}</div>
+        <div class="takt-bar">
+          <div class="takt-bar-fill" style="width:${fillPct}%"></div>
+        </div>
+        <div class="takt-dates">${taktStartGreg.slice(0,5)}–${taktEndGreg.slice(0,5)}</div>
+        ${isCurrent ? '<div style="font-size:0.7rem;color:var(--accent);flex-shrink:0;margin-left:6px;">← сейчас</div>' : ''}
+      </div>`;
+  }
+
+  // Камертон строка
+  const kamUTC  = currentDeltaStart + 364 * msDay;
+  const kamGreg = gregDisplay(kamUTC);
+  html += `
+    <div class="takt-row" style="background:#7c6fff08;">
+      <div class="takt-num" style="color:var(--accent);">𝄐</div>
+      <div class="takt-label" style="color:var(--accent);">Камертон</div>
+      <div class="takt-bar"><div class="takt-bar-fill" style="width:${r.isKamerton||r.isGreatKamerton?100:0}%;background:var(--accent);"></div></div>
+      <div class="takt-dates">${kamGreg}</div>
+    </div>`;
+
+  map.innerHTML = html;
+}
+
+// ── LOOKUP — Проверь дату ─────────────────────────────────
+function doLookup() {
+  const input = document.getElementById('lookup-input').value;
+  if (!input) return;
+
+  const parts  = input.split('-');
+  const dateUTC = Date.UTC(+parts[0], +parts[1]-1, +parts[2]);
+  const r      = calcDay(dateUTC);
+  const greg   = gregDisplay(dateUTC);
+  const wd     = weekdayName(dateUTC);
+  const res    = document.getElementById('lookup-result');
+  res.style.display = 'block';
+
+  if (r.isKamerton || r.isGreatKamerton) {
+    const sym   = r.isGreatKamerton ? '𝄇 Великий Камертон' : '𝄐 Камертон';
+    res.innerHTML = `
+      <div class="lk-main">${r.deltaDisplay} · ${sym}</div>
+      <div class="lk-detail">
+        Григорианский: ${greg} ${wd}<br>
+        День вне нот — пауза и настройка.
+      </div>`;
+    return;
+  }
+
+  const oct  = r.octaveData;
+  const nc   = NOTE_COLORS[r.note_index];
+  const isPast = r.diff < 0;
+
+  // Эзотерическая интерпретация (заглушка с логикой)
+  const esoMap = {
+    1: 'Тоника — начало, основа, точка опоры. Нота творения.',
+    2: 'Секунда — движение, шаг, поиск. Нота пути.',
+    3: 'Терция — гармония, баланс тройки. Нота роста.',
+    4: 'Кварта — устойчивость, земля, фундамент. Нота дома.',
+    5: 'Квинта — сила, воля, центр системы. Нота власти.',
+    6: 'Секста — красота, венера, притяжение. Нота любви.',
+    7: 'Септима — тайна, порог, переход. Нота мистики.',
+  };
+
+  res.innerHTML = `
+    <div class="lk-main" style="color:${nc}">
+      ${r.deltaDisplay} &nbsp;·&nbsp; ${r.note_name} (${r.note_jazz}) &nbsp;${r.moon.emoji}
+    </div>
+    <div class="lk-detail">
+      Григорианский: <b>${greg}</b> ${wd}<br>
+      Такт: <b>${r.takt_name}</b> (${r.takt} из 13)<br>
+      День в такте: <b>${r.day_in_takt}</b> из 28<br>
+      Октава: <b>${oct.emoji} ${oct.num} · ${oct.name}</b><br>
+      Нота: <b>${r.note_name} (${r.note_jazz})</b><br>
+      Луна: <b>${r.moon.emoji} ${r.moon.name}</b><br>
+      ${isPast ? `<span style="color:var(--text3)">← ${Math.abs(r.diff)} дней до Δ0 (21.03.2026)</span>` : `<span style="color:var(--text3)">→ ${r.diff} дней после Δ0</span>`}
+    </div>
+    <div class="lk-esoteric">
+      🎵 ${esoMap[r.note_index] || ''} &nbsp;·&nbsp;
+      🎭 Такт «${r.takt_name}» — ${taktEso(r.takt)}
+    </div>`;
+}
+
+function taktEso(t) {
+  const map = {
+    1:'Начало симфонии. Время сеять намерения.',
+    2:'Развитие темы. Углубление в процесс.',
+    3:'Игра и движение. Лёгкость перемен.',
+    4:'Сложная полифония. Всё звучит одновременно.',
+    5:'Возвращение темы. Узнавание паттернов.',
+    6:'Стремительный пассаж. Высокая активность.',
+    7:'Виртуозный момент. Пик выражения.',
+    8:'Тихая ночная музыка. Интроспекция.',
+    9:'Повествование. История разворачивается.',
+    10:'Прощание с тем, что было. Отпускание.',
+    11:'Медленное движение. Глубокое осмысление.',
+    12:'Финальная тема. Завершение цикла.',
+    13:'Торжественный гимн. Апофеоз года.',
+  };
+  return map[t] || '';
+}
+
+// ── Рендер ЛЕГЕНДЫ ────────────────────────────────────────
+function renderLegend() {
+  const items = [
+    { ascii:'b',    rich:'♭',  desc:'Утро (6–12)' },
+    { ascii:'n',    rich:'♮',  desc:'День (12–18)' },
+    { ascii:'#',    rich:'♯',  desc:'Вечер (18–24)' },
+    { ascii:'pp',   rich:'𝆏𝆏', desc:'Ночь (0–6)' },
+    { ascii:'(.)',  rich:'𝄐',  desc:'Камертон' },
+    { ascii:':|',   rich:'𝄇',  desc:'Великий Камертон' },
+    { ascii:':||',  rich:'𝄂',  desc:'Вселенский Камертон' },
+    { ascii:'tri',  rich:'△',  desc:'Знак Дельты' },
+    { ascii:'Do',   rich:'ДО', desc:'Нота C — тоника' },
+    { ascii:'Re',   rich:'РЕ', desc:'Нота D — движение' },
+    { ascii:'Mi',   rich:'МИ', desc:'Нота E — рост' },
+    { ascii:'Fa',   rich:'ФА', desc:'Нота F — земля' },
+    { ascii:'Sol',  rich:'СОЛЬ',desc:'Нота G — сила' },
+    { ascii:'La',   rich:'ЛЯ', desc:'Нота A — красота' },
+    { ascii:'Si',   rich:'СИ', desc:'Нота B — порог' },
+    { ascii:'C1..C4',rich:'🔴🔵🟢🟡',desc:'Октавы-школы 1–4' },
+  ];
+  document.getElementById('legend-grid').innerHTML = items.map(i => `
+    <div class="legend-row">
+      <div class="legend-ascii">${i.ascii}</div>
+      <div class="legend-rich">${i.rich}</div>
+      <div class="legend-desc">${i.desc}</div>
+    </div>`).join('');
+}
+
+// ── Аккордеоны ────────────────────────────────────────────
+function toggleAcc(id) {
+  const el = document.getElementById(id);
+  el.classList.toggle('open');
+}
+
+// ── Авто-открыть важные аккордеоны ───────────────────────
+function autoOpen() {
+  // Ничего не открываем по умолчанию — чисто и не перегружено
+}
+
+// ── Обновление времени суток ─────────────────────────────
+function startClock() {
+  setInterval(() => {
+    const badge = document.getElementById('sync-badge');
+    if (badge && badge.className.includes('ok')) {
+      badge.textContent = '✓ локальное время · ' +
+        new Date().toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    }
+  }, 1000);
+}
+
+// ── Предустановить дату ДР в lookup ──────────────────────
+function setLookupDR() {
+  const inp = document.getElementById('lookup-input');
+  if (inp) inp.value = '1986-06-05';
+}
+
+// ── INIT ──────────────────────────────────────────────────
+(function init() {
+  renderToday();
+  renderSchools();
+  renderStaff();
+  renderTaktMap();
+  renderLegend();
+  setLookupDR();
+  startClock();
+
+  // Автоматически вычислить ДР при загрузке
+  setTimeout(doLookup, 300);
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Windows
+Thumbs.db
+desktop.ini
+
+# VS Code
+.vscode/settings.json
+
+# Системное
+*.log
+*.tmp
